@@ -54,6 +54,10 @@ export interface TurnInput {
   action: VoiceflowAction;
   variables?: Record<string, unknown>;
   sessions: SessionStore;
+  /** Cancels registration, the request and its response stream. */
+  signal?: AbortSignal;
+  /** Voice transports require the explicit SSE end marker. */
+  requireStreamEnd?: boolean;
 }
 
 export interface TurnResult {
@@ -86,12 +90,15 @@ export function createVoiceflowClient(config: VoiceflowConfig): VoiceflowClient 
   const excludeTypes = [...(config.excludeTypes ?? DEFAULT_EXCLUDED_TRACES)];
   const doFetch = config.fetch ?? fetch;
 
-  async function startSession(userID: string): Promise<string> {
+  async function startSession(userID: string, signal?: AbortSignal): Promise<string> {
     const url = `${runtime}/v4/project/${encodeURIComponent(config.projectID)}/environment/${encodeURIComponent(environment)}/session`;
+    const key = await resolve(config.apiKey);
+    // Legacy project keys use the raw header; service/OAuth tokens use Bearer.
+    const authorization = key.startsWith('VF.DM.') ? key : `Bearer ${key}`;
     const res = await doFetch(url, {
       method: 'POST',
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: { authorization: `Bearer ${await resolve(config.apiKey)}`, 'content-type': 'application/json' },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+      headers: { authorization, 'content-type': 'application/json' },
       body: JSON.stringify({ userID }),
     });
     const text = await res.text();
@@ -108,10 +115,10 @@ export function createVoiceflowClient(config: VoiceflowConfig): VoiceflowClient 
   type Send = (sessionKey: string) => Promise<Response>;
 
   /** Sends with the conversation's session, replacing it once if the runtime refuses it or no longer has it. */
-  async function withSession({ userID, sessions }: TurnInput, send: Send): Promise<Response> {
+  async function withSession({ userID, sessions, signal }: TurnInput, send: Send): Promise<Response> {
     let sessionKey = await sessions.get();
     if (!sessionKey) {
-      sessionKey = await startSession(userID);
+      sessionKey = await startSession(userID, signal);
       await sessions.set(sessionKey);
     }
     let res = await send(sessionKey);
@@ -121,7 +128,7 @@ export function createVoiceflowClient(config: VoiceflowConfig): VoiceflowClient 
       // Start a new one, once.
       await res.body?.cancel().catch(() => {});
       await sessions.delete();
-      sessionKey = await startSession(userID);
+      sessionKey = await startSession(userID, signal);
       await sessions.set(sessionKey);
       res = await send(sessionKey);
     }
@@ -144,7 +151,7 @@ export function createVoiceflowClient(config: VoiceflowConfig): VoiceflowClient 
       const res = await withSession(input, (sessionKey) =>
         doFetch(`${runtime}/v4/interact`, {
           method: 'POST',
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: input.signal ? AbortSignal.any([input.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
           headers: { authorization: sessionKey, 'content-type': 'application/json' },
           body: JSON.stringify({ action, variables, config: { excludeTypes } }),
         }),
@@ -163,14 +170,14 @@ export function createVoiceflowClient(config: VoiceflowConfig): VoiceflowClient 
         doFetch(`${runtime}/v4/interact/stream`, {
           method: 'POST',
           // The whole turn, stream included, gets the same budget as a whole reply.
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: input.signal ? AbortSignal.any([input.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
           headers: { authorization: sessionKey, 'content-type': 'application/json', accept: 'text/event-stream' },
           body: JSON.stringify({ action, variables, config: { completionEvents: true } }),
         }),
       );
       if (!res.ok) return { traces: fromArray(await refused(res)), outOfCredits: true };
       if (!res.body) throw new ChannelsError('voiceflow_response', 'Voiceflow answered the stream without a body.');
-      return { traces: traceEvents(res.body), outOfCredits: false };
+      return { traces: traceEvents(res.body, input.requireStreamEnd), outOfCredits: false };
     },
   };
 }
@@ -183,7 +190,7 @@ async function* fromArray(traces: Trace[]): AsyncIterable<Trace> {
  * The runtime's server-sent events: `trace` events carry one trace each, and an
  * `end` event closes the turn. A trace may come bare or wrapped as `{ event, data }`.
  */
-export async function* traceEvents(body: ReadableStream<Uint8Array>): AsyncIterable<Trace> {
+export async function* traceEvents(body: ReadableStream<Uint8Array>, requireEnd = false): AsyncIterable<Trace> {
   const decoder = new TextDecoder();
   let buffer = '';
   let event = 'message';
@@ -199,6 +206,7 @@ export async function* traceEvents(body: ReadableStream<Uint8Array>): AsyncItera
         buffer = buffer.slice(newline + (buffer[newline] === '\r' ? 2 : 1));
         if (line === '') {
           // A blank line dispatches the event.
+          if (event === 'error' && requireEnd) throw new ChannelsError('voiceflow_response', 'Voiceflow returned a stream error; the turn was not replayed.');
           if (event === 'end') return;
           if (data.length && (event === 'trace' || event === 'message')) {
             const parsed = safeJSON(data.join('\n'));
@@ -218,7 +226,10 @@ export async function* traceEvents(body: ReadableStream<Uint8Array>): AsyncItera
           else if (field === 'data') data.push(val);
         }
       }
-      if (done) return;
+      if (done) {
+        if (requireEnd) throw new ChannelsError('voiceflow_response', 'Voiceflow stream ended before its end event; the turn was not replayed.');
+        return;
+      }
     }
   } finally {
     await reader.cancel().catch(() => {});

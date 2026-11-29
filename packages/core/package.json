@@ -58,6 +58,14 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js"
+    },
+    "./voice": {
+      "types": "./dist/voice/index.d.ts",
+      "import": "./dist/voice/index.js"
+    },
+    "./voice/server": {
+      "types": "./dist/voice/server.d.ts",
+      "import": "./dist/voice/server.js"
     }
   },
   "files": [
@@ -74,7 +82,13 @@
   },
   "peerDependencies": {
     "chat": ">=4.44.0 <5",
-    "@chat-adapter/catalog": ">=4.44.0 <5"
+    "@chat-adapter/catalog": ">=4.44.0 <5",
+    "ws": "^8.18.0"
+  },
+  "peerDependenciesMeta": {
+    "ws": {
+      "optional": true
+    }
   },
   "bin": {
     "voiceflow-channels": "./dist/cli.js"

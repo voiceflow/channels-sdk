@@ -190,7 +190,7 @@ function cardOf(card: any): CardData | null {
 }
 
 /** A spoken reply can carry SSML or an <audio> clip; a messaging channel shows only its words. */
-function stripMarkup(message: unknown): string {
+export function stripMarkup(message: unknown): string {
   if (typeof message !== 'string') return '';
   return message
     .replace(/<audio[^>]*>[\s\S]*?<\/audio>/gi, '')
