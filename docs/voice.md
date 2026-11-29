@@ -1,7 +1,7 @@
 # WebRTC voice
 
-Voice is available through `@voiceflow/channels-sdk/voice`. It is independent of
-Chat SDK's message adapters and works in a browser without InterfaceKit.
+Voice is available through `@voiceflow/channels-sdk/voice`. It uses a dedicated
+call lifecycle and standard browser media APIs, with no UI framework dependency.
 Install `ws@^8` on a server that imports `/voice/server`.
 
 ```mermaid
@@ -133,6 +133,5 @@ await bridge.start(verifiedOffer.sdp);
 `createVoiceBridge` does not authenticate visitors or mint grants. A self-host
 must do that before `start`, bound payload sizes, own the WebSocket lifetime,
 close on disconnect, and configure a call budget below its host's deadline.
-Voiceflow Portal can implement this runtime contract without exposing Portal or
-InterfaceKit internals in the public SDK. Hosting a Portal execution service is
-separate from hosting this media/control bridge.
+Voiceflow Portal can implement the same runtime contract. Hosting a Portal
+execution service is separate from hosting this media/control bridge.

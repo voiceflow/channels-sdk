@@ -1,6 +1,6 @@
 # Voiceflow Channels SDK
 
-[WebRTC voice](docs/voice.md) connects a browser microphone to a Voiceflow agent through the hosted Channels bridge. The browser client also works without InterfaceKit.
+[WebRTC voice](docs/voice.md) connects a browser microphone to a Voiceflow agent through the hosted Channels bridge.
 
 [![CI](https://github.com/voiceflow/channels-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/voiceflow/channels-sdk/actions/workflows/ci.yml)
 [![@voiceflow/channels-sdk](https://img.shields.io/npm/v/@voiceflow/channels-sdk?label=%40voiceflow%2Fchannels-sdk)](https://www.npmjs.com/package/@voiceflow/channels-sdk)
