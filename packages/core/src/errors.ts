@@ -1,4 +1,11 @@
 export type ChannelsErrorCode =
+  | 'voice_configuration'
+  | 'voice_connection'
+  | 'voice_permission'
+  | 'voice_protocol'
+  | 'voice_provider'
+  | 'voice_runtime'
+  | 'voice_timeout'
   | 'unknown_channel'
   | 'not_a_platform'
   | 'adapter_not_installed'
