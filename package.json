@@ -53,8 +53,8 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.5",
-    "@changesets/cli": "3.0.3",
+    "@biomejs/biome": "2.6.9",
+    "@changesets/cli": "3.1.0",
     "@chat-adapter/catalog": "4.45.0",
     "@chat-adapter/discord": "4.45.0",
     "@chat-adapter/gchat": "4.45.0",
@@ -71,7 +71,7 @@
     "@chat-adapter/twilio": "4.45.0",
     "@chat-adapter/whatsapp": "4.45.0",
     "@chat-adapter/x": "4.45.0",
-    "@types/node": "22.20.5",
+    "@types/node": "22.20.7",
     "chat": "4.45.0",
     "typescript": "5.9.3"
   }
